@@ -1,4 +1,4 @@
-public without sharing class TriggerHandlerImplTest extends TriggerHandler {
+public without sharing class TriggerHandlerImplTest extends TriggerHandler implements TriggerHandler.WithIdentifiers {
     public Integer beforeInsertCallTimes = 0;
     public Integer afterInsertCallTimes = 0;
     public Integer beforeUpdateCallTimes = 0;
@@ -13,6 +13,8 @@ public without sharing class TriggerHandlerImplTest extends TriggerHandler {
     public Map<Id, SObject> capturedOldMap;
 
     public String handlerIdentifier;
+
+    public Set<Object> identifiers = new Set<Object>();
 
     public Boolean isCustomDisabled = false;
 
@@ -85,5 +87,9 @@ public without sharing class TriggerHandlerImplTest extends TriggerHandler {
 
     public override Object getIdentifier() {
         return this.handlerIdentifier;
+    }
+
+    public Set<Object> getIdentifiers() {
+        return this.identifiers;
     }
 }

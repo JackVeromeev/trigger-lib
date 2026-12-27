@@ -1,7 +1,6 @@
 /**
  * @description Main Trigger Handler class.
- * You can use the class as base class or implement the event based interfaces separately.
- * Extend this class with your object handler.
+ * You can use the class as base class and extend with single TriggerHandler or implement the event based interfaces separately.
  * Override `on[Before|After][Insert|Update|Delete|Undelete]` methods to inject the logic calls
  * In trigger use trigger for all events and call the `.run()` method
  * @author Yakau Verameyeu
@@ -18,18 +17,32 @@ public abstract without sharing class TriggerHandler implements
 		TriggerHandler.WithIdentifier
 {
 
-	/// Disable data
+	/// Disable transaction scoped data
 
-	public static Boolean isDisableAllTriggers { get; private set;}
+	/**
+	 * Flag showing if the Triggers are disabled
+	 */
+	private static Boolean isDisableAllTriggers = false;
+
+	/**
+	 * Set of the SObjects triggers for which are disabled
+	 */
 	private static Set<Schema.SObjectType> disabledObjects = new Set<Schema.SObjectType>();
+
+	/**
+	 * Set of identifiers which are disabled (not running). To use it, the handler must implement TriggerHandler.WithIdentifier and provide a hashable key to store
+	 */
 	private static Set<Object> disabledIdentifiers = new Set<Object>();
 
-	static {
-		isDisableAllTriggers = false;
-	}
+	/// static Run method
 
-	/// Run methods
-
+	/**
+	 * @description Runs a handler for the context specified
+	 * the handler is checked before if it's disabled (globally, by itself, by object, by name),
+	 * then the correct method is called
+	 * @param handler handler to run. Should either implement one of the Event based interfaces or extend TriggerHandler
+	 * @param context context to run on. Default composed from `Trigger` object, but possible to compose a custom one
+	 */
 	public static void run(Object handler, TriggerHandler.Context context) {
 		if (TriggerHandler.isTriggerEnabled(handler, context)) {
 			TriggerHandler.selectTriggerMethod(handler, context);
@@ -37,6 +50,10 @@ public abstract without sharing class TriggerHandler implements
 	}
 
 	// Static enable/disable manipulation on All Triggers. Quickest way to disable triggers
+
+	public static Boolean isDisabledAllTriggers() {
+		return TriggerHandler.isDisableAllTriggers;
+	}
 
 	public static Boolean enableAll() {
 		Boolean previousValue = TriggerHandler.isDisableAllTriggers;
@@ -58,41 +75,85 @@ public abstract without sharing class TriggerHandler implements
 
 	// Static enable/disable by SObject Type
 
+	public static Boolean isDisabledByObject(Schema.SObjectType selectedObjectType) {
+		return TriggerHandler.disabledObjects.contains(selectedObjectType);
+	}
+
 	public static Boolean enableByObject(Schema.SObjectType selectedObjectType) {
-		return TriggerHandler.disabledObjects.remove(selectedObjectType);
+		Boolean previousValue = TriggerHandler.disabledObjects.contains(selectedObjectType);
+		TriggerHandler.disabledObjects.remove(selectedObjectType);
+		return previousValue;
+	}
+
+	public static Boolean enableAllByObject() {
+		Boolean wasFilled = !TriggerHandler.disabledObjects.isEmpty();
+		TriggerHandler.disabledObjects.clear();
+		return wasFilled;
 	}
 
 	public static Boolean disableByObject(Schema.SObjectType selectedObjectType) {
-		return TriggerHandler.disabledObjects.add(selectedObjectType);
+		Boolean previousValue = TriggerHandler.disabledObjects.contains(selectedObjectType);
+		TriggerHandler.disabledObjects.add(selectedObjectType);
+		return previousValue;
 	}
 
 	public static Boolean setDisableByObject(Schema.SObjectType selectedObjectType, Boolean isDisabled) {
+		Boolean previousValue = TriggerHandler.disabledObjects.contains(selectedObjectType);
 		if (isDisabled) {
-			return TriggerHandler.disabledObjects.add(selectedObjectType);
+			TriggerHandler.disabledObjects.add(selectedObjectType);
+		} else {
+			TriggerHandler.disabledObjects.remove(selectedObjectType);
 		}
-		return TriggerHandler.disabledObjects.remove(selectedObjectType);
+		return previousValue;
 	}
 
 	// Static enable/disable by Identifier. It could be either String, or Type or whatsoever
 
+	public static Boolean isDisabledByIdentifier(Object identifier) {
+		return TriggerHandler.disabledIdentifiers.contains(identifier);
+	}
 
 	public static Boolean enableByIdentifier(Object identifier) {
-		return TriggerHandler.disabledIdentifiers.remove(identifier);
+		Boolean previousValue = TriggerHandler.disabledIdentifiers.contains(identifier);
+		TriggerHandler.disabledIdentifiers.remove(identifier);
+		return previousValue;
+	}
+
+	public static Boolean enableAllByIdentifier() {
+		Boolean wasFilled = !TriggerHandler.disabledIdentifiers.isEmpty();
+		TriggerHandler.disabledIdentifiers.clear();
+		return wasFilled;
 	}
 
 	public static Boolean disableByIdentifier(Object identifier) {
-		return TriggerHandler.disabledIdentifiers.add(identifier);
+		Boolean previousValue = TriggerHandler.disabledIdentifiers.contains(identifier);
+		TriggerHandler.disabledIdentifiers.add(identifier);
+		return previousValue;
 	}
 
 	public static Boolean setDisableByIdentifier(Object identifier, Boolean isDisabled) {
+		Boolean previousValue = TriggerHandler.disabledIdentifiers.contains(identifier);
 		if (isDisabled) {
-			return TriggerHandler.disabledIdentifiers.add(identifier);
+			TriggerHandler.disabledIdentifiers.add(identifier);
+		} else {
+			TriggerHandler.disabledIdentifiers.remove(identifier);
 		}
-		return TriggerHandler.disabledIdentifiers.remove(identifier);
+		return previousValue;
 	}
 
+	// public static helper methods
 
-	private static Boolean isTriggerEnabled(Object handler, TriggerHandler.Context context) {
+	public static TriggerHandler.Context composeTriggerContext() {
+		return new TriggerHandler.Context(
+			Trigger.operationType,
+			Trigger.new,
+			Trigger.newMap,
+			Trigger.old,
+			Trigger.oldMap
+		);
+	}
+
+	public static Boolean isTriggerEnabled(Object handler, TriggerHandler.Context context) {
 		return (
 			!TriggerHandler.isDisableAllTriggers &&
 			(
@@ -105,19 +166,17 @@ public abstract without sharing class TriggerHandler implements
 			) &&
 			(
 				TriggerHandler.disabledIdentifiers.isEmpty() ||
-				!(handler instanceOf TriggerHandler.WithIdentifier) ||
-				!TriggerHandler.disabledIdentifiers.contains(((TriggerHandler.WithIdentifier) handler).getIdentifier())
+				!(
+					(
+						handler instanceOf TriggerHandler.WithIdentifier &&
+						TriggerHandler.disabledIdentifiers.contains(((TriggerHandler.WithIdentifier) handler).getIdentifier())
+					) ||
+					(
+						handler instanceOf TriggerHandler.WithIdentifiers &&
+						TriggerHandler.anyIdentifierDisabled(((TriggerHandler.WithIdentifiers) handler).getIdentifiers())
+					)
+				)
 			)
-		);
-	}
-
-	public static TriggerHandler.Context composeTriggerContext() {
-		return new TriggerHandler.Context(
-			Trigger.operationType,
-			Trigger.new,
-			Trigger.newMap,
-			Trigger.old,
-			Trigger.oldMap
 		);
 	}
 
@@ -207,7 +266,7 @@ public abstract without sharing class TriggerHandler implements
 		return null;
 	}
 
-	// private methods
+	// interfaces and internal classes
 
 	public interface BeforeInsert {
 		void onBeforeInsert(List<SObject> newList);
@@ -247,6 +306,10 @@ public abstract without sharing class TriggerHandler implements
 		Object getIdentifier();
 	}
 
+	public interface WithIdentifiers {
+		Set<Object> getIdentifiers();
+	}
+
 	public class Context {
 		public System.TriggerOperation operation;
 
@@ -257,6 +320,7 @@ public abstract without sharing class TriggerHandler implements
 		public Map<Id, SObject> oldMap { get; set; }
 
 		private Schema.SObjectType type;
+
 		public Context(
 			System.TriggerOperation operation,
 			List<SObject> newList,
@@ -271,6 +335,7 @@ public abstract without sharing class TriggerHandler implements
 			this.oldMap = oldMap;
 		}
 
+		// The trigger-list overload mirrors which collections Salesforce exposes for each operation.
 		public Context(
 			System.TriggerOperation operation,
 			List<SObject> triggerList
@@ -288,11 +353,13 @@ public abstract without sharing class TriggerHandler implements
 				) ? null : new Map<Id, SObject>(triggerList),
 				(
 					operation == TriggerOperation.BEFORE_INSERT ||
-					operation == TriggerOperation.AFTER_INSERT
+					operation == TriggerOperation.AFTER_INSERT ||
+					operation == TriggerOperation.AFTER_UNDELETE
 				) ? null : triggerList,
 				(
 					operation == TriggerOperation.BEFORE_INSERT ||
-					operation == TriggerOperation.AFTER_INSERT
+					operation == TriggerOperation.AFTER_INSERT ||
+					operation == TriggerOperation.AFTER_UNDELETE
 				) ? null : new Map<Id, SObject>(triggerList)
 			);
 		}
@@ -344,11 +411,26 @@ public abstract without sharing class TriggerHandler implements
 				if (this.newList != null && !this.newList.isEmpty()) {
 					this.type = this.newList[0].getSObjectType();
 				}
-				if (this.type != null && this.oldList != null && !this.oldList.isEmpty()) {
+				// Delete contexts have no new records, so resolve their type from the old records.
+				if (this.type == null && this.oldList != null && !this.oldList.isEmpty()) {
 					this.type = this.oldList[0].getSObjectType();
 				}
 			}
 			return this.type;
 		}
+	}
+
+	/// private static methods
+
+	private static Boolean anyIdentifierDisabled(Set<Object> identifiers) {
+		if (identifiers == null || identifiers.isEmpty()) {
+			return false;
+		}
+		for (Object identifier : identifiers) {
+			if (TriggerHandler.disabledIdentifiers.contains(identifier)) {
+				return true;
+			}
+		}
+		return false;
 	}
 }
