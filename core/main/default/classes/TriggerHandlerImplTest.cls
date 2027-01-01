@@ -12,6 +12,9 @@ public without sharing class TriggerHandlerImplTest extends TriggerHandler imple
     public Map<Id, SObject> capturedNewMap;
     public Map<Id, SObject> capturedOldMap;
 
+    public static String defaultHandlerIdentifier;
+    public static Set<Object> defaultIdentifiers = new Set<Object>();
+
     public String handlerIdentifier;
 
     public Set<Object> identifiers = new Set<Object>();
@@ -23,7 +26,8 @@ public without sharing class TriggerHandlerImplTest extends TriggerHandler imple
     }
 
     public TriggerHandlerImplTest() {
-        this(null);
+        this(defaultHandlerIdentifier);
+        this.identifiers.addAll(defaultIdentifiers);
     }
 
     public override Boolean isDisabled() {

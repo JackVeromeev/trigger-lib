@@ -37,11 +37,9 @@ public abstract without sharing class TriggerHandler implements
 	/// static Run method
 
 	/**
-	 * @description Runs a handler for the context specified
-	 * the handler is checked before if it's disabled (globally, by itself, by object, by name),
-	 * then the correct method is called
-	 * @param handler handler to run. Should either implement one of the Event based interfaces or extend TriggerHandler
-	 * @param context context to run on. Default composed from `Trigger` object, but possible to compose a custom one
+	 * Runs a handler for the supplied context when it is enabled, then dispatches the matching event method.
+	 * @param handler Handler that implements an event interface or extends TriggerHandler.
+	 * @param context Trigger context used to determine the event and its records.
 	 */
 	public static void run(Object handler, TriggerHandler.Context context) {
 		if (TriggerHandler.isTriggerEnabled(handler, context)) {
@@ -51,22 +49,39 @@ public abstract without sharing class TriggerHandler implements
 
 	// Static enable/disable manipulation on All Triggers. Quickest way to disable triggers
 
+	/**
+	 * Returns whether all triggers are currently disabled in this transaction.
+	 * @return True if all triggers are disabled.
+	 */
 	public static Boolean isDisabledAllTriggers() {
 		return TriggerHandler.isDisableAllTriggers;
 	}
 
+	/**
+	 * Enables all triggers.
+	 * @return Whether all triggers were disabled before this call.
+	 */
 	public static Boolean enableAll() {
 		Boolean previousValue = TriggerHandler.isDisableAllTriggers;
 		TriggerHandler.isDisableAllTriggers = false;
 		return previousValue;
 	}
 
+	/**
+	 * Disables all triggers.
+	 * @return Whether all triggers were already disabled.
+	 */
 	public static Boolean disableAll() {
 		Boolean previousValue = TriggerHandler.isDisableAllTriggers;
 		TriggerHandler.isDisableAllTriggers = true;
 		return previousValue;
 	}
 
+	/**
+	 * Sets whether all triggers are disabled.
+	 * @param isDisabled True to disable all triggers; false to enable them.
+	 * @return Whether all triggers were disabled before this call.
+	 */
 	public static Boolean setDisableAll(Boolean isDisabled) {
 		Boolean previousValue = TriggerHandler.isDisableAllTriggers;
 		TriggerHandler.isDisableAllTriggers = isDisabled;
@@ -75,28 +90,53 @@ public abstract without sharing class TriggerHandler implements
 
 	// Static enable/disable by SObject Type
 
+	/**
+	 * Returns whether triggers for the specified object type are disabled.
+	 * @param selectedObjectType Object type to check.
+	 * @return True if triggers for this object type are disabled.
+	 */
 	public static Boolean isDisabledByObject(Schema.SObjectType selectedObjectType) {
 		return TriggerHandler.disabledObjects.contains(selectedObjectType);
 	}
 
+	/**
+	 * Enables triggers for the specified object type.
+	 * @param selectedObjectType Object type to enable.
+	 * @return Whether triggers for this object type were disabled before this call.
+	 */
 	public static Boolean enableByObject(Schema.SObjectType selectedObjectType) {
 		Boolean previousValue = TriggerHandler.disabledObjects.contains(selectedObjectType);
 		TriggerHandler.disabledObjects.remove(selectedObjectType);
 		return previousValue;
 	}
 
+	/**
+	 * Enables triggers for every object type.
+	 * @return True if any object types were disabled before this call.
+	 */
 	public static Boolean enableAllByObject() {
 		Boolean wasFilled = !TriggerHandler.disabledObjects.isEmpty();
 		TriggerHandler.disabledObjects.clear();
 		return wasFilled;
 	}
 
+	/**
+	 * Disables triggers for the specified object type.
+	 * @param selectedObjectType Object type to disable.
+	 * @return Whether triggers for this object type were already disabled.
+	 */
 	public static Boolean disableByObject(Schema.SObjectType selectedObjectType) {
 		Boolean previousValue = TriggerHandler.disabledObjects.contains(selectedObjectType);
 		TriggerHandler.disabledObjects.add(selectedObjectType);
 		return previousValue;
 	}
 
+	/**
+	 * Sets whether triggers for the specified object type are disabled.
+	 * @param selectedObjectType Object type to update.
+	 * @param isDisabled True to disable triggers for the object; false to enable them.
+	 * @return Whether triggers for this object type were disabled before this call.
+	 */
 	public static Boolean setDisableByObject(Schema.SObjectType selectedObjectType, Boolean isDisabled) {
 		Boolean previousValue = TriggerHandler.disabledObjects.contains(selectedObjectType);
 		if (isDisabled) {
@@ -109,28 +149,53 @@ public abstract without sharing class TriggerHandler implements
 
 	// Static enable/disable by Identifier. It could be either String, or Type or whatsoever
 
+	/**
+	 * Returns whether the specified identifier is disabled.
+	 * @param identifier Identifier to check.
+	 * @return True if the identifier is disabled.
+	 */
 	public static Boolean isDisabledByIdentifier(Object identifier) {
 		return TriggerHandler.disabledIdentifiers.contains(identifier);
 	}
 
+	/**
+	 * Enables handlers associated with the specified identifier.
+	 * @param identifier Identifier to enable.
+	 * @return Whether the identifier was disabled before this call.
+	 */
 	public static Boolean enableByIdentifier(Object identifier) {
 		Boolean previousValue = TriggerHandler.disabledIdentifiers.contains(identifier);
 		TriggerHandler.disabledIdentifiers.remove(identifier);
 		return previousValue;
 	}
 
+	/**
+	 * Enables all identifiers.
+	 * @return True if any identifiers were disabled before this call.
+	 */
 	public static Boolean enableAllByIdentifier() {
 		Boolean wasFilled = !TriggerHandler.disabledIdentifiers.isEmpty();
 		TriggerHandler.disabledIdentifiers.clear();
 		return wasFilled;
 	}
 
+	/**
+	 * Disables handlers associated with the specified identifier.
+	 * @param identifier Identifier to disable.
+	 * @return Whether the identifier was already disabled.
+	 */
 	public static Boolean disableByIdentifier(Object identifier) {
 		Boolean previousValue = TriggerHandler.disabledIdentifiers.contains(identifier);
 		TriggerHandler.disabledIdentifiers.add(identifier);
 		return previousValue;
 	}
 
+	/**
+	 * Sets whether the specified identifier is disabled.
+	 * @param identifier Identifier to update.
+	 * @param isDisabled True to disable the identifier; false to enable it.
+	 * @return Whether the identifier was disabled before this call.
+	 */
 	public static Boolean setDisableByIdentifier(Object identifier, Boolean isDisabled) {
 		Boolean previousValue = TriggerHandler.disabledIdentifiers.contains(identifier);
 		if (isDisabled) {
@@ -143,6 +208,10 @@ public abstract without sharing class TriggerHandler implements
 
 	// public static helper methods
 
+	/**
+	 * Builds a context from the collections exposed by the current Apex trigger.
+	 * @return Context describing the current trigger operation and records.
+	 */
 	public static TriggerHandler.Context composeTriggerContext() {
 		return new TriggerHandler.Context(
 			Trigger.operationType,
@@ -153,6 +222,12 @@ public abstract without sharing class TriggerHandler implements
 		);
 	}
 
+	/**
+	 * Checks whether a handler should run based on global, handler, object, and identifier disable settings.
+	 * @param handler Handler to check.
+	 * @param context Context whose record object type is checked against object-level settings.
+	 * @return True when the handler is enabled for the supplied context.
+	 */
 	public static Boolean isTriggerEnabled(Object handler, TriggerHandler.Context context) {
 		return (
 			!TriggerHandler.isDisableAllTriggers &&
@@ -220,47 +295,93 @@ public abstract without sharing class TriggerHandler implements
 		}
 	}
 
+	/**
+	 * Runs this handler using the context composed from the current Apex trigger.
+	 */
 	public virtual void run() {
 		TriggerHandler.run(this, TriggerHandler.composeTriggerContext());
 	}
 
+	/**
+	 * Runs this handler using an explicitly supplied context.
+	 * @param context Context that determines the event and records.
+	 */
 	public virtual void run(TriggerHandler.Context context) {
 		TriggerHandler.run(this, context);
 	}
 
 	/// Overridable logic methods
 
+	/**
+	 * Handles a before-insert operation. Override to add handler logic.
+	 * @param newList Records being inserted.
+	 */
 	@SuppressWarnings('PMD.EmptyStatementBlock')
 	public virtual void onBeforeInsert(List<SObject> newList) {}
 
+	/**
+	 * Handles an after-insert operation. Override to add handler logic.
+	 * @param newList Inserted records.
+	 * @param newMap Inserted records keyed by Id.
+	 */
 	@SuppressWarnings('PMD.EmptyStatementBlock')
 	public virtual void onAfterInsert(List<SObject> newList, Map<Id, SObject> newMap) {}
 
+	/**
+	 * Handles a before-update operation. Override to add handler logic.
+	 * @param newList Records with their pending updates.
+	 * @param newMap Updated records keyed by Id.
+	 * @param oldList Records before the update.
+	 * @param oldMap Previous records keyed by Id.
+	 */
 	@SuppressWarnings('PMD.EmptyStatementBlock,PMD.ExcessiveParameterList')
 	public virtual void onBeforeUpdate(List<SObject> newList, Map<Id, SObject> newMap, List<SObject> oldList, Map<Id, SObject> oldMap) {}
 
+	/**
+	 * Handles an after-update operation. Override to add handler logic.
+	 * @param newList Updated records.
+	 * @param newMap Updated records keyed by Id.
+	 * @param oldList Records before the update.
+	 * @param oldMap Previous records keyed by Id.
+	 */
 	@SuppressWarnings('PMD.EmptyStatementBlock,PMD.ExcessiveParameterList')
 	public virtual void onAfterUpdate(List<SObject> newList, Map<Id, SObject> newMap, List<SObject> oldList, Map<Id, SObject> oldMap) {}
 
+	/**
+	 * Handles a before-delete operation. Override to add handler logic.
+	 * @param oldList Records being deleted.
+	 * @param oldMap Records being deleted, keyed by Id.
+	 */
 	@SuppressWarnings('PMD.EmptyStatementBlock')
 	public virtual void onBeforeDelete(List<SObject> oldList, Map<Id, SObject> oldMap) {}
 
+	/**
+	 * Handles an after-delete operation. Override to add handler logic.
+	 * @param oldList Deleted records.
+	 * @param oldMap Deleted records keyed by Id.
+	 */
 	@SuppressWarnings('PMD.EmptyStatementBlock')
 	public virtual void onAfterDelete(List<SObject> oldList, Map<Id, SObject> oldMap) {}
 
+	/**
+	 * Handles an after-undelete operation. Override to add handler logic.
+	 * @param newList Restored records.
+	 * @param newMap Restored records keyed by Id.
+	 */
 	@SuppressWarnings('PMD.EmptyStatementBlock')
 	public virtual void onAfterUndelete(List<SObject> newList, Map<Id, SObject> newMap) {}
 
 	/**
-	 * Disable overridable method, should return true if the handler must not be called
+	 * Indicates whether this handler should be skipped. Override to provide handler-specific disable logic.
+	 * @return True to skip this handler; otherwise false.
 	 */
 	public virtual Boolean isDisabled() {
 		return false;
 	}
 
 	/**
-	 * Should return identifier by which the Trigger Handler can be disabled
-	 * @return  `Object`
+	 * Returns the identifier used to disable this handler.
+	 * @return Identifier for this handler, or null when it has no identifier.
 	 */
 	public virtual Object getIdentifier() {
 		return null;
@@ -269,44 +390,94 @@ public abstract without sharing class TriggerHandler implements
 	// interfaces and internal classes
 
 	public interface BeforeInsert {
+		/**
+		 * Handles a before-insert operation.
+		 * @param newList Records being inserted.
+		 */
 		void onBeforeInsert(List<SObject> newList);
 	}
 
 	public interface AfterInsert {
+		/**
+		 * Handles an after-insert operation.
+		 * @param newList Inserted records.
+		 * @param newMap Inserted records keyed by Id.
+		 */
 		void onAfterInsert(List<SObject> newList, Map<Id, SObject> newMap);
 	}
 
 	@SuppressWarnings('PMD.ExcessiveParameterList')
 	public interface BeforeUpdate {
+		/**
+		 * Handles a before-update operation.
+		 * @param newList Records with their pending updates.
+		 * @param newMap Updated records keyed by Id.
+		 * @param oldList Records before the update.
+		 * @param oldMap Previous records keyed by Id.
+		 */
 		void onBeforeUpdate(List<SObject> newList, Map<Id, SObject> newMap, List<SObject> oldList, Map<Id, SObject> oldMap);
 	}
 
 	@SuppressWarnings('PMD.ExcessiveParameterList')
 	public interface AfterUpdate {
+		/**
+		 * Handles an after-update operation.
+		 * @param newList Updated records.
+		 * @param newMap Updated records keyed by Id.
+		 * @param oldList Records before the update.
+		 * @param oldMap Previous records keyed by Id.
+		 */
 		void onAfterUpdate(List<SObject> newList, Map<Id, SObject> newMap, List<SObject> oldList, Map<Id, SObject> oldMap);
 	}
 
 	public interface BeforeDelete {
+		/**
+		 * Handles a before-delete operation.
+		 * @param oldList Records being deleted.
+		 * @param oldMap Records being deleted, keyed by Id.
+		 */
 		void onBeforeDelete(List<SObject> oldList, Map<Id, SObject> oldMap);
 	}
 
 	public interface AfterDelete {
+		/**
+		 * Handles an after-delete operation.
+		 * @param oldList Deleted records.
+		 * @param oldMap Deleted records keyed by Id.
+		 */
 		void onAfterDelete(List<SObject> oldList, Map<Id, SObject> oldMap);
 	}
 
 	public interface AfterUndelete {
+		/**
+		 * Handles an after-undelete operation.
+		 * @param newList Restored records.
+		 * @param newMap Restored records keyed by Id.
+		 */
 		void onAfterUndelete(List<SObject> newList, Map<Id, SObject> newMap);
 	}
 
 	public interface DisableOption {
+		/**
+		 * Indicates whether the implementing handler should be skipped.
+		 * @return True to skip the handler; otherwise false.
+		 */
 		Boolean isDisabled();
 	}
 
 	public interface WithIdentifier {
+		/**
+		 * Returns the identifier used to disable the implementing handler.
+		 * @return Identifier for the handler, or null when it has no identifier.
+		 */
 		Object getIdentifier();
 	}
 
 	public interface WithIdentifiers {
+		/**
+		 * Returns identifiers used to disable the implementing handler.
+		 * @return Handler identifiers.
+		 */
 		Set<Object> getIdentifiers();
 	}
 
@@ -321,6 +492,14 @@ public abstract without sharing class TriggerHandler implements
 
 		private Schema.SObjectType type;
 
+		/**
+		 * Creates a context from the operation and all trigger record collections.
+		 * @param operation Trigger operation represented by this context.
+		 * @param newList New records, when available for the operation.
+		 * @param newMap New records keyed by Id, when available for the operation.
+		 * @param oldList Previous records, when available for the operation.
+		 * @param oldMap Previous records keyed by Id, when available for the operation.
+		 */
 		public Context(
 			System.TriggerOperation operation,
 			List<SObject> newList,
@@ -336,6 +515,12 @@ public abstract without sharing class TriggerHandler implements
 		}
 
 		// The trigger-list overload mirrors which collections Salesforce exposes for each operation.
+		/**
+		 * Creates a context from the record collection exposed for the specified trigger operation.
+		 * New and old lists and maps are assigned according to the operation.
+		 * @param operation Trigger operation represented by this context.
+		 * @param triggerList Records exposed by the trigger for this operation.
+		 */
 		public Context(
 			System.TriggerOperation operation,
 			List<SObject> triggerList
@@ -364,6 +549,12 @@ public abstract without sharing class TriggerHandler implements
 			);
 		}
 
+		/**
+		 * Creates a context from new and old record lists and builds their maps by Id.
+		 * @param operation Trigger operation represented by this context.
+		 * @param newList New records.
+		 * @param oldList Previous records.
+		 */
 		public Context(
 			System.TriggerOperation operation,
 			List<SObject> newList,
@@ -378,6 +569,12 @@ public abstract without sharing class TriggerHandler implements
 			);
 		}
 
+		/**
+		 * Creates a context from new records and an old-record map.
+		 * @param operation Trigger operation represented by this context.
+		 * @param newList New records.
+		 * @param oldMap Previous records keyed by Id.
+		 */
 		public Context(
 			System.TriggerOperation operation,
 			List<SObject> newList,
@@ -392,6 +589,12 @@ public abstract without sharing class TriggerHandler implements
 			);
 		}
 
+		/**
+		 * Creates a context containing one new and one old record.
+		 * @param operation Trigger operation represented by this context.
+		 * @param newRecord New record.
+		 * @param oldRecord Previous record.
+		 */
 		public Context(
 			System.TriggerOperation operation,
 			SObject newRecord,
@@ -406,6 +609,11 @@ public abstract without sharing class TriggerHandler implements
 			);
 		}
 
+		/**
+		 * Returns the SObject type represented by the context's records.
+		 * New records are checked first, followed by old records.
+		 * @return Record SObject type, or null if neither list contains a record.
+		 */
 		public Schema.SObjectType getRecordObjectType() {
 			if (this.type == null) {
 				if (this.newList != null && !this.newList.isEmpty()) {
